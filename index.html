@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon or Cloud Native?</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --pokemon-red: #ff1c1c;
+    --pokemon-yellow: #ffcb05;
+    --cncf-blue: #446ca9;
+    --cncf-light: #76c5ef;
+    --bg-dark: #0f0f1a;
+    --bg-card: #1a1a2e;
+    --text: #e0e0e0;
+    --success: #4ade80;
+    --fail: #f87171;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Floating background particles */
+  .particles {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.15;
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.15; }
+    90% { opacity: 0.15; }
+    100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 700px; margin: 0 auto; padding: 2rem 1rem;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    text-align: center; margin-bottom: 2rem;
+  }
+  .header h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: clamp(1rem, 4vw, 1.5rem);
+    line-height: 1.6;
+    margin-bottom: 0.5rem;
+  }
+  .header h1 .poke { color: var(--pokemon-yellow); text-shadow: 2px 2px 0 var(--pokemon-red); }
+  .header h1 .or { color: #888; font-size: 0.7em; }
+  .header h1 .cncf { color: var(--cncf-light); text-shadow: 2px 2px 0 var(--cncf-blue); }
+  .header .subtitle {
+    color: #888; font-size: 0.85rem; margin-top: 0.5rem;
+  }
+
+  /* Score bar */
+  .scoreboard {
+    display: flex; gap: 2rem; justify-content: center;
+    margin-bottom: 2rem; font-family: 'Press Start 2P', monospace; font-size: 0.7rem;
+  }
+  .score-item { text-align: center; }
+  .score-item .label { color: #888; margin-bottom: 0.3rem; }
+  .score-item .value { font-size: 1.2rem; }
+  .score-item .value.correct { color: var(--success); }
+  .score-item .value.wrong { color: var(--fail); }
+  .score-item .value.streak { color: var(--pokemon-yellow); }
+
+  /* Card */
+  .card {
+    background: var(--bg-card);
+    border: 2px solid #2a2a4a;
+    border-radius: 1.5rem;
+    padding: 3rem 2rem;
+    width: 100%;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, var(--pokemon-yellow), var(--pokemon-red), var(--cncf-blue), var(--cncf-light));
+  }
+  .card.correct { border-color: var(--success); box-shadow: 0 0 40px rgba(74,222,128,0.15); }
+  .card.wrong { border-color: var(--fail); box-shadow: 0 0 40px rgba(248,113,113,0.15); }
+
+  .card .round-label {
+    font-family: 'Press Start 2P', monospace; font-size: 0.55rem;
+    color: #666; margin-bottom: 1.5rem; letter-spacing: 2px;
+  }
+
+  .card .name-display {
+    font-size: clamp(1.5rem, 6vw, 2.5rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.5rem;
+    word-break: break-word;
+    transition: transform 0.3s;
+  }
+  .card .name-display.reveal { animation: revealPop 0.4s ease; }
+  @keyframes revealPop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+
+  .card .hint {
+    font-size: 0.8rem; color: #666; margin-bottom: 2rem; min-height: 1.2rem;
+  }
+
+  /* Buttons */
+  .buttons {
+    display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+  }
+  .btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.7rem;
+    padding: 1rem 1.5rem;
+    border: 2px solid;
+    border-radius: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    min-width: 200px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-pokemon {
+    background: linear-gradient(135deg, #1a0505, #2a0a0a);
+    border-color: var(--pokemon-red);
+    color: var(--pokemon-yellow);
+  }
+  .btn-pokemon:hover:not(:disabled) {
+    background: linear-gradient(135deg, #2a0a0a, #3a1010);
+    box-shadow: 0 0 25px rgba(255,28,28,0.3);
+  }
+
+  .btn-cncf {
+    background: linear-gradient(135deg, #0a0a1a, #0f1528);
+    border-color: var(--cncf-blue);
+    color: var(--cncf-light);
+  }
+  .btn-cncf:hover:not(:disabled) {
+    background: linear-gradient(135deg, #0f1528, #152040);
+    box-shadow: 0 0 25px rgba(68,108,169,0.3);
+  }
+
+  .btn-next {
+    background: linear-gradient(135deg, #1a1a2e, #252545);
+    border-color: #555;
+    color: #eee;
+    min-width: 250px;
+    margin-top: 1rem;
+  }
+  .btn-next:hover:not(:disabled) {
+    border-color: #aaa;
+    box-shadow: 0 0 20px rgba(255,255,255,0.1);
+  }
+
+  /* Result message */
+  .result {
+    margin-top: 1.5rem;
+    min-height: 3rem;
+  }
+  .result .verdict {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+  .result .verdict.right { color: var(--success); }
+  .result .verdict.wrong-text { color: var(--fail); }
+  .result .explanation {
+    font-size: 0.85rem;
+    color: #aaa;
+    line-height: 1.5;
+  }
+  .result .type-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin: 0.3rem 0.15rem;
+  }
+  .type-badge.pokemon-badge { background: var(--pokemon-red); color: #fff; }
+  .type-badge.cncf-badge { background: var(--cncf-blue); color: #fff; }
+
+  /* Pokémon type colors */
+  .ptype { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 0.5rem; font-size: 0.65rem; font-weight: 700; margin: 0.15rem; color: #fff; }
+  .ptype-grass { background: #78c850; } .ptype-fire { background: #f08030; }
+  .ptype-water { background: #6890f0; } .ptype-electric { background: #f8d030; color: #333; }
+  .ptype-psychic { background: #f85888; } .ptype-ice { background: #98d8d8; color: #333; }
+  .ptype-dragon { background: #7038f8; } .ptype-dark { background: #705848; }
+  .ptype-fairy { background: #ee99ac; } .ptype-normal { background: #a8a878; }
+  .ptype-fighting { background: #c03028; } .ptype-flying { background: #a890f0; }
+  .ptype-poison { background: #a040a0; } .ptype-ground { background: #e0c068; color: #333; }
+  .ptype-rock { background: #b8a038; } .ptype-bug { background: #a8b820; }
+  .ptype-ghost { background: #705898; } .ptype-steel { background: #b8b8d0; color: #333; }
+
+  /* Intro/Game Over screens */
+  .screen {
+    text-align: center;
+    padding: 2rem;
+  }
+  .screen h2 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 1rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.8;
+  }
+  .screen p {
+    color: #aaa;
+    line-height: 1.7;
+    margin-bottom: 1.5rem;
+  }
+  .screen .final-score {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 2.5rem;
+    margin: 1rem 0;
+  }
+  .screen .stats {
+    display: flex; gap: 2rem; justify-content: center; margin: 1.5rem 0; flex-wrap: wrap;
+  }
+  .screen .stat { text-align: center; }
+  .screen .stat .stat-val { font-family: 'Press Start 2P', monospace; font-size: 1.2rem; }
+  .screen .stat .stat-label { color: #888; font-size: 0.75rem; margin-top: 0.3rem; }
+
+  .btn-start {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.8rem;
+    padding: 1.2rem 2.5rem;
+    background: linear-gradient(135deg, var(--cncf-blue), #5a7fbd);
+    border: 2px solid var(--cncf-light);
+    color: #fff;
+    border-radius: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn-start:hover {
+    box-shadow: 0 0 30px rgba(118,197,239,0.3);
+    transform: translateY(-2px);
+  }
+
+  .mode-select {
+    display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .mode-btn {
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 0.8rem;
+    padding: 0.7rem 1.5rem;
+    border: 2px solid #444;
+    background: var(--bg-card);
+    color: #aaa;
+    border-radius: 2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-btn:hover { border-color: #888; color: #fff; }
+  .mode-btn.active { border-color: var(--cncf-light); color: var(--cncf-light); background: rgba(68,108,169,0.2); }
+
+  /* Progress bar */
+  .progress-bar {
+    width: 100%;
+    height: 4px;
+    background: #2a2a4a;
+    border-radius: 2px;
+    margin-bottom: 2rem;
+    overflow: hidden;
+  }
+  .progress-bar .fill {
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--pokemon-yellow), var(--cncf-light));
+    transition: width 0.4s ease;
+  }
+
+  /* Keyboard shortcuts hint */
+  .shortcuts {
+    margin-top: 1.5rem;
+    font-size: 0.7rem;
+    color: #444;
+  }
+  .shortcuts kbd {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid #444;
+    border-radius: 3px;
+    font-family: monospace;
+    margin: 0 0.1rem;
+    background: #1a1a2e;
+  }
+
+  /* Animations */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .slide-in { animation: slideIn 0.4s ease; }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+  .shake { animation: shake 0.4s ease; }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 8px; height: 8px;
+    z-index: 100;
+    pointer-events: none;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  }
+
+  @media (max-width: 480px) {
+    .btn { min-width: 150px; padding: 0.8rem 1rem; font-size: 0.6rem; }
+    .card { padding: 2rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<div class="container">
+  <div class="header">
+    <h1>
+      <span class="poke">POKÉMON</span>
+      <span class="or"> or </span>
+      <span class="cncf">CLOUD NATIVE</span>
+      <span class="or">?</span>
+    </h1>
+    <p class="subtitle">Can you tell the difference between a Pokémon and a CNCF project?</p>
+  </div>
+
+  <!-- Intro Screen -->
+  <div id="intro-screen" class="screen card slide-in">
+    <h2>⚡ Ready to play? ⚡</h2>
+    <p>
+      We'll show you a name. You decide: is it a creature from the Pokémon universe,
+      or a real project from the <strong>Cloud Native Computing Foundation</strong> landscape?
+      <br><br>
+      Some things that sound like mythical beasts are actually orchestrating your containers.
+      And some things that sound like DevOps tools are actually fighting in gyms.
+    </p>
+    <div class="mode-select">
+      <button class="mode-btn active" data-rounds="10">10 Rounds</button>
+      <button class="mode-btn" data-rounds="20">20 Rounds</button>
+      <button class="mode-btn" data-rounds="0">Endless</button>
+    </div>
+    <button class="btn-start" onclick="startGame()">START GAME</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen" style="display:none; width:100%;">
+    <div class="scoreboard">
+      <div class="score-item">
+        <div class="label">CORRECT</div>
+        <div class="value correct" id="correct-score">0</div>
+      </div>
+      <div class="score-item">
+        <div class="label">WRONG</div>
+        <div class="value wrong" id="wrong-score">0</div>
+      </div>
+      <div class="score-item">
+        <div class="label">STREAK</div>
+        <div class="value streak" id="streak">0</div>
+      </div>
+    </div>
+
+    <div class="progress-bar" id="progress-bar" style="display:none;">
+      <div class="fill" id="progress-fill" style="width:0%"></div>
+    </div>
+
+    <div class="card" id="game-card">
+      <div class="round-label" id="round-label">ROUND 1</div>
+      <div class="name-display" id="name-display">—</div>
+      <div class="hint" id="hint-text"></div>
+
+      <div class="buttons" id="guess-buttons">
+        <button class="btn btn-pokemon" onclick="guess('pokemon')">⚡ Pokémon</button>
+        <button class="btn btn-cncf" onclick="guess('cncf')">☁️ Cloud Native</button>
+      </div>
+
+      <div class="result" id="result" style="display:none;">
+        <div class="verdict" id="verdict"></div>
+        <div class="explanation" id="explanation"></div>
+        <button class="btn btn-next" onclick="nextRound()">NEXT →</button>
+      </div>
+
+      <div class="shortcuts">
+        <kbd>←</kbd> Pokémon &nbsp; <kbd>→</kbd> Cloud Native &nbsp; <kbd>Space</kbd> Next
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-screen" style="display:none; width:100%;" class="screen card">
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const POKEMON_DATA = [];
+const CNCF_DATA = [];
+
+// Parse CSV data embedded below
+const POKEMON_CSV = `Number,Name,Type 1,Type 2
+001,Bulbasaur,Grass,Poison
+002,Ivysaur,Grass,Poison
+003,Venusaur,Grass,Poison
+004,Charmander,Fire,
+005,Charmeleon,Fire,
+006,Charizard,Fire,Flying
+007,Squirtle,Water,
+008,Wartortle,Water,
+009,Blastoise,Water,
+010,Caterpie,Bug,
+011,Metapod,Bug,
+012,Butterfree,Bug,Flying
+013,Weedle,Bug,Poison
+014,Kakuna,Bug,Poison
+015,Beedrill,Bug,Poison
+016,Pidgey,Normal,Flying
+017,Pidgeotto,Normal,Flying
+018,Pidgeot,Normal,Flying
+019,Rattata,Normal,
+020,Raticate,Normal,
+021,Spearow,Normal,Flying
+022,Fearow,Normal,Flying
+023,Ekans,Poison,
+024,Arbok,Poison,
+025,Pikachu,Electric,
+026,Raichu,Electric,
+027,Sandshrew,Ground,
+028,Sandslash,Ground,
+030,Nidorina,Poison,
+031,Nidoqueen,Poison,Ground
+034,Nidoking,Poison,Ground
+035,Clefairy,Fairy,
+036,Clefable,Fairy,
+037,Vulpix,Fire,
+038,Ninetales,Fire,
+039,Jigglypuff,Normal,Fairy
+040,Wigglytuff,Normal,Fairy
+041,Zubat,Poison,Flying
+042,Golbat,Poison,Flying
+043,Oddish,Grass,Poison
+044,Gloom,Grass,Poison
+045,Vileplume,Grass,Poison
+046,Paras,Bug,Grass
+047,Parasect,Bug,Grass
+048,Venonat,Bug,Poison
+049,Venomoth,Bug,Poison
+050,Diglett,Ground,
+051,Dugtrio,Ground,
+052,Meowth,Normal,
+053,Persian,Normal,
+054,Psyduck,Water,
+055,Golduck,Water,
+056,Mankey,Fighting,
+057,Primeape,Fighting,
+058,Growlithe,Fire,
+059,Arcanine,Fire,
+060,Poliwag,Water,
+061,Poliwhirl,Water,
+062,Poliwrath,Water,Fighting
+063,Abra,Psychic,
+064,Kadabra,Psychic,
+065,Alakazam,Psychic,
+066,Machop,Fighting,
+067,Machoke,Fighting,
+068,Machamp,Fighting,
+069,Bellsprout,Grass,Poison
+070,Weepinbell,Grass,Poison
+071,Victreebel,Grass,Poison
+072,Tentacool,Water,Poison
+073,Tentacruel,Water,Poison
+074,Geodude,Rock,Ground
+075,Graveler,Rock,Ground
+076,Golem,Rock,Ground
+077,Ponyta,Fire,
+078,Rapidash,Fire,
+079,Slowpoke,Water,Psychic
+080,Slowbro,Water,Psychic
+081,Magnemite,Electric,Steel
+082,Magneton,Electric,Steel
+084,Doduo,Normal,Flying
+085,Dodrio,Normal,Flying
+086,Seel,Water,
+087,Dewgong,Water,Ice
+088,Grimer,Poison,
+089,Muk,Poison,
+090,Shellder,Water,
+091,Cloyster,Water,Ice
+092,Gastly,Ghost,Poison
+093,Haunter,Ghost,Poison
+094,Gengar,Ghost,Poison
+095,Onix,Rock,Ground
+096,Drowzee,Psychic,
+097,Hypno,Psychic,
+098,Krabby,Water,
+099,Kingler,Water,
+100,Voltorb,Electric,
+101,Electrode,Electric,
+102,Exeggcute,Grass,Psychic
+103,Exeggutor,Grass,Psychic
+104,Cubone,Ground,
+105,Marowak,Ground,
+106,Hitmonlee,Fighting,
+107,Hitmonchan,Fighting,
+108,Lickitung,Normal,
+109,Koffing,Poison,
+110,Weezing,Poison,
+111,Rhyhorn,Ground,Rock
+112,Rhydon,Ground,Rock
+113,Chansey,Normal,
+114,Tangela,Grass,
+115,Kangaskhan,Normal,
+116,Horsea,Water,
+117,Seadra,Water,
+118,Goldeen,Water,
+119,Seaking,Water,
+120,Staryu,Water,
+121,Starmie,Water,Psychic
+123,Scyther,Bug,Flying
+124,Jynx,Ice,Psychic
+125,Electabuzz,Electric,
+126,Magmar,Fire,
+127,Pinsir,Bug,
+128,Tauros,Normal,
+129,Magikarp,Water,
+130,Gyarados,Water,Flying
+131,Lapras,Water,Ice
+132,Ditto,Normal,
+133,Eevee,Normal,
+134,Vaporeon,Water,
+135,Jolteon,Electric,
+136,Flareon,Fire,
+137,Porygon,Normal,
+138,Omanyte,Rock,Water
+139,Omastar,Rock,Water
+140,Kabuto,Rock,Water
+141,Kabutops,Rock,Water
+142,Aerodactyl,Rock,Flying
+143,Snorlax,Normal,
+144,Articuno,Ice,Flying
+145,Zapdos,Electric,Flying
+146,Moltres,Fire,Flying
+147,Dratini,Dragon,
+148,Dragonair,Dragon,
+149,Dragonite,Dragon,Flying
+150,Mewtwo,Psychic,
+151,Mew,Psychic,
+152,Chikorita,Grass,
+153,Bayleef,Grass,
+154,Meganium,Grass,
+155,Cyndaquil,Fire,
+157,Typhlosion,Fire,
+158,Totodile,Water,
+160,Feraligatr,Water,
+161,Sentret,Normal,
+162,Furret,Normal,
+164,Noctowl,Normal,Flying
+167,Spinarak,Bug,Poison
+168,Ariados,Bug,Poison
+169,Crobat,Poison,Flying
+170,Chinchou,Water,Electric
+171,Lanturn,Water,Electric
+172,Pichu,Electric,
+175,Togepi,Fairy,
+176,Togetic,Fairy,Flying
+177,Natu,Psychic,Flying
+178,Xatu,Psychic,Flying
+179,Mareep,Electric,
+181,Ampharos,Electric,
+183,Marill,Water,Fairy
+184,Azumarill,Water,Fairy
+185,Sudowoodo,Rock,
+186,Politoed,Water,
+189,Jumpluff,Grass,Flying
+190,Aipom,Normal,
+191,Sunkern,Grass,
+192,Sunflora,Grass,
+193,Yanma,Bug,Flying
+194,Wooper,Water,Ground
+195,Quagsire,Water,Ground
+196,Espeon,Psychic,
+197,Umbreon,Dark,
+198,Murkrow,Dark,Flying
+199,Slowking,Water,Psychic
+200,Misdreavus,Ghost,
+201,Unown,Psychic,
+202,Wobbuffet,Psychic,
+203,Girafarig,Normal,Psychic
+205,Forretress,Bug,Steel
+206,Dunsparce,Normal,
+207,Gligar,Ground,Flying
+208,Steelix,Steel,Ground
+209,Snubbull,Fairy,
+210,Granbull,Fairy,
+211,Qwilfish,Water,Poison
+212,Scizor,Bug,Steel
+213,Shuckle,Bug,Rock
+214,Heracross,Bug,Fighting
+215,Sneasel,Dark,Ice
+216,Teddiursa,Normal,
+217,Ursaring,Normal,
+218,Slugma,Fire,
+219,Magcargo,Fire,Rock
+220,Swinub,Ice,Ground
+221,Piloswine,Ice,Ground
+222,Corsola,Water,Rock
+224,Octillery,Water,
+225,Delibird,Ice,Flying
+226,Mantine,Water,Flying
+227,Skarmory,Steel,Flying
+228,Houndour,Dark,Fire
+229,Houndoom,Dark,Fire
+230,Kingdra,Water,Dragon
+232,Donphan,Ground,
+233,Porygon2,Normal,
+234,Stantler,Normal,
+235,Smeargle,Normal,
+237,Hitmontop,Fighting,
+239,Elekid,Electric,
+241,Miltank,Normal,
+242,Blissey,Normal,
+243,Raikou,Electric,
+244,Entei,Fire,
+245,Suicune,Water,
+246,Larvitar,Rock,Ground
+247,Pupitar,Rock,Ground
+248,Tyranitar,Rock,Dark
+249,Lugia,Psychic,Flying
+250,Ho-oh,Fire,Flying
+251,Celebi,Psychic,Grass
+252,Treecko,Grass,
+254,Sceptile,Grass,
+255,Torchic,Fire,
+257,Blaziken,Fire,Fighting
+258,Mudkip,Water,
+260,Swampert,Water,Ground
+261,Poochyena,Dark,
+262,Mightyena,Dark,
+263,Zigzagoon,Normal,
+264,Linoone,Normal,
+267,Beautifly,Bug,Flying
+272,Ludicolo,Water,Grass
+274,Nuzleaf,Grass,Dark
+275,Shiftry,Grass,Dark
+278,Wingull,Water,Flying
+279,Pelipper,Water,Flying
+280,Ralts,Psychic,Fairy
+281,Kirlia,Psychic,Fairy
+282,Gardevoir,Psychic,Fairy
+284,Masquerain,Bug,Flying
+286,Breloom,Grass,Fighting
+287,Slakoth,Normal,
+289,Slaking,Normal,
+291,Ninjask,Bug,Flying
+292,Shedinja,Bug,Ghost
+295,Exploud,Normal,
+297,Hariyama,Fighting,
+299,Nosepass,Rock,
+302,Sableye,Dark,Ghost
+303,Mawile,Steel,Fairy
+304,Aron,Steel,Rock
+305,Lairon,Steel,Rock
+306,Aggron,Steel,Rock
+308,Medicham,Fighting,Psychic
+310,Manectric,Electric,
+311,Plusle,Electric,
+312,Minun,Electric,
+315,Roselia,Grass,Poison
+318,Carvanha,Water,Dark
+319,Sharpedo,Water,Dark
+320,Wailmer,Water,
+321,Wailord,Water,
+323,Camerupt,Fire,Ground
+324,Torkoal,Fire,
+326,Grumpig,Psychic,
+327,Spinda,Normal,
+328,Trapinch,Ground,
+330,Flygon,Ground,Dragon
+332,Cacturne,Grass,Dark
+334,Altaria,Dragon,Flying
+335,Zangoose,Normal,
+336,Seviper,Poison,
+337,Lunatone,Rock,Psychic
+338,Solrock,Rock,Psychic
+340,Whiscash,Water,Ground
+342,Crawdaunt,Water,Dark
+344,Claydol,Ground,Psychic
+346,Cradily,Rock,Grass
+348,Armaldo,Rock,Bug
+349,Feebas,Water,
+350,Milotic,Water,
+351,Castform,Normal,
+352,Kecleon,Normal,
+354,Banette,Ghost,
+356,Dusclops,Ghost,
+357,Tropius,Grass,Flying
+359,Absol,Dark,
+361,Snorunt,Ice,
+362,Glalie,Ice,
+363,Spheal,Ice,Water
+365,Walrein,Ice,Water
+367,Huntail,Water,
+368,Gorebyss,Water,
+369,Relicanth,Water,Rock
+371,Bagon,Dragon,
+373,Salamence,Dragon,Flying
+374,Beldum,Steel,Psychic
+375,Metang,Steel,Psychic
+376,Metagross,Steel,Psychic
+377,Regirock,Rock,
+378,Regice,Ice,
+379,Registeel,Steel,
+380,Latias,Dragon,Psychic
+381,Latios,Dragon,Psychic
+382,Kyogre,Water,
+383,Groudon,Ground,
+384,Rayquaza,Dragon,Flying
+385,Jirachi,Steel,Psychic
+386,Deoxys,Psychic,
+389,Torterra,Grass,Ground
+392,Infernape,Fire,Fighting
+395,Empoleon,Water,Steel
+398,Staraptor,Normal,Flying
+399,Bidoof,Normal,
+400,Bibarel,Normal,Water
+403,Shinx,Electric,
+405,Luxray,Electric,
+407,Roserade,Grass,Poison
+409,Rampardos,Rock,
+411,Bastiodon,Rock,Steel
+414,Mothim,Bug,Flying
+416,Vespiquen,Bug,Flying
+417,Pachirisu,Electric,
+419,Floatzel,Water,
+421,Cherrim,Grass,
+423,Gastrodon,Water,Ground
+425,Drifloon,Ghost,Flying
+426,Drifblim,Ghost,Flying
+428,Lopunny,Normal,
+429,Mismagius,Ghost,
+430,Honchkrow,Dark,Flying
+434,Stunky,Poison,Dark
+435,Skuntank,Poison,Dark
+437,Bronzong,Steel,Psychic
+442,Spiritomb,Ghost,Dark
+443,Gible,Dragon,Ground
+444,Gabite,Dragon,Ground
+445,Garchomp,Dragon,Ground
+448,Lucario,Fighting,Steel
+450,Hippowdon,Ground,
+452,Drapion,Poison,Dark
+454,Toxicroak,Poison,Fighting
+455,Carnivine,Grass,
+457,Lumineon,Water,
+460,Abomasnow,Grass,Ice
+461,Weavile,Dark,Ice
+462,Magnezone,Electric,Steel
+464,Rhyperior,Ground,Rock
+465,Tangrowth,Grass,
+466,Electivire,Electric,
+467,Magmortar,Fire,
+468,Togekiss,Fairy,Flying
+469,Yanmega,Bug,Flying
+470,Leafeon,Grass,
+471,Glaceon,Ice,
+472,Gliscor,Ground,Flying
+473,Mamoswine,Ice,Ground
+475,Gallade,Psychic,Fighting
+477,Dusknoir,Ghost,
+478,Froslass,Ice,Ghost
+479,Rotom,Electric,Ghost
+480,Uxie,Psychic,
+481,Mesprit,Psychic,
+482,Azelf,Psychic,
+483,Dialga,Steel,Dragon
+484,Palkia,Water,Dragon
+485,Heatran,Fire,Steel
+486,Regigigas,Normal,
+487,Giratina,Ghost,Dragon
+488,Cresselia,Psychic,
+491,Darkrai,Dark,
+492,Shaymin,Grass,
+493,Arceus,Normal,
+494,Victini,Psychic,Fire
+497,Serperior,Grass,
+500,Emboar,Fire,Fighting
+503,Samurott,Water,
+505,Watchog,Normal,
+508,Stoutland,Normal,
+510,Liepard,Dark,
+518,Musharna,Psychic,
+521,Unfezant,Normal,Flying
+523,Zebstrika,Electric,
+526,Gigalith,Rock,
+530,Excadrill,Ground,Steel
+534,Conkeldurr,Fighting,
+537,Seismitoad,Water,Ground
+542,Leavanny,Bug,Grass
+545,Scolipede,Bug,Poison
+547,Whimsicott,Grass,Fairy
+549,Lilligant,Grass,
+553,Krookodile,Ground,Dark
+555,Darmanitan,Fire,
+558,Crustle,Bug,Rock
+560,Scrafty,Dark,Fighting
+563,Cofagrigus,Ghost,
+565,Carracosta,Water,Rock
+567,Archeops,Rock,Flying
+569,Garbodor,Poison,
+571,Zoroark,Dark,
+573,Cinccino,Normal,
+576,Gothitelle,Psychic,
+579,Reuniclus,Psychic,
+581,Swanna,Water,Flying
+584,Vanilluxe,Ice,
+586,Sawsbuck,Normal,Grass
+589,Escavalier,Bug,Steel
+591,Amoonguss,Grass,Poison
+593,Jellicent,Water,Ghost
+596,Galvantula,Bug,Electric
+598,Ferrothorn,Grass,Steel
+601,Klinklang,Steel,
+604,Eelektross,Electric,
+606,Beheeyem,Psychic,
+609,Chandelure,Ghost,Fire
+612,Haxorus,Dragon,
+614,Beartic,Ice,
+615,Cryogonal,Ice,
+617,Accelgor,Bug,
+621,Druddigon,Dragon,
+623,Golurk,Ground,Ghost
+625,Bisharp,Dark,Steel
+628,Braviary,Normal,Flying
+630,Mandibuzz,Dark,Flying
+632,Durant,Bug,Steel
+635,Hydreigon,Dark,Dragon
+637,Volcarona,Bug,Fire
+638,Cobalion,Steel,Fighting
+639,Terrakion,Rock,Fighting
+640,Virizion,Grass,Fighting
+641,Tornadus,Flying,
+642,Thundurus,Electric,Flying
+643,Reshiram,Dragon,Fire
+644,Zekrom,Dragon,Electric
+645,Landorus,Ground,Flying
+646,Kyurem,Dragon,Ice
+647,Keldeo,Water,Fighting
+649,Genesect,Bug,Steel
+652,Chesnaught,Grass,Fighting
+655,Delphox,Fire,Psychic
+658,Greninja,Water,Dark
+660,Diggersby,Normal,Ground
+663,Talonflame,Fire,Flying
+666,Vivillon,Bug,Flying
+668,Pyroar,Fire,Normal
+671,Florges,Fairy,
+673,Gogoat,Grass,
+675,Pangoro,Fighting,Dark
+678,Meowstic,Psychic,
+681,Aegislash,Steel,Ghost
+683,Aromatisse,Fairy,
+685,Slurpuff,Fairy,
+687,Malamar,Dark,Psychic
+689,Barbaracle,Rock,Water
+691,Dragalge,Poison,Dragon
+693,Clawitzer,Water,
+695,Heliolisk,Electric,Normal
+697,Tyrantrum,Rock,Dragon
+699,Aurorus,Rock,Ice
+700,Sylveon,Fairy,
+701,Hawlucha,Fighting,Flying
+703,Carbink,Rock,Fairy
+706,Goodra,Dragon,
+707,Klefki,Steel,Fairy
+709,Trevenant,Ghost,Grass
+711,Gourgeist,Ghost,Grass
+713,Avalugg,Ice,
+715,Noivern,Flying,Dragon
+716,Xerneas,Fairy,
+717,Yveltal,Dark,Flying
+718,Zygarde,Dragon,Ground
+719,Diancie,Rock,Fairy
+720,Hoopa,Psychic,Ghost
+721,Volcanion,Fire,Water
+724,Decidueye,Grass,Ghost
+727,Incineroar,Fire,Dark
+730,Primarina,Water,Fairy
+733,Toucannon,Normal,Flying
+735,Gumshoos,Normal,
+738,Vikavolt,Bug,Electric
+740,Crabominable,Fighting,Ice
+741,Oricorio,Fire,Flying
+743,Ribombee,Bug,Fairy
+745,Lycanroc,Rock,
+748,Toxapex,Poison,Water
+750,Mudsdale,Ground,
+752,Araquanid,Water,Bug
+754,Lurantis,Grass,
+756,Shiinotic,Grass,Fairy
+758,Salazzle,Poison,Fire
+760,Bewear,Normal,Fighting
+763,Tsareena,Grass,
+766,Passimian,Fighting,
+768,Golisopod,Bug,Water
+770,Palossand,Ghost,Ground
+773,Silvally,Normal,
+774,Minior,Rock,Flying
+776,Turtonator,Fire,Dragon
+777,Togedemaru,Electric,Steel
+778,Mimikyu,Ghost,Fairy
+780,Drampa,Normal,Dragon
+781,Dhelmise,Ghost,Grass
+784,Kommo-o,Dragon,Fighting
+785,Tapu Koko,Electric,Fairy
+786,Tapu Lele,Psychic,Fairy
+787,Tapu Bulu,Grass,Fairy
+788,Tapu Fini,Water,Fairy
+791,Solgaleo,Psychic,Steel
+792,Lunala,Psychic,Ghost
+793,Nihilego,Rock,Poison
+794,Buzzwole,Bug,Fighting
+795,Pheromosa,Bug,Fighting
+796,Xurkitree,Electric,
+797,Celesteela,Steel,Flying
+798,Kartana,Grass,Steel
+799,Guzzlord,Dark,Dragon
+800,Necrozma,Psychic,
+801,Magearna,Steel,Fairy
+802,Marshadow,Fighting,Ghost
+804,Naganadel,Poison,Dragon
+805,Stakataka,Rock,Steel
+806,Blacephalon,Fire,Ghost
+807,Zeraora,Electric,
+809,Melmetal,Steel,
+812,Rillaboom,Grass,
+815,Cinderace,Fire,
+818,Inteleon,Water,
+823,Corviknight,Flying,Steel
+826,Orbeetle,Bug,Psychic
+828,Thievul,Dark,
+830,Eldegoss,Grass,
+832,Dubwool,Normal,
+834,Drednaw,Water,Rock
+836,Boltund,Electric,
+839,Coalossal,Rock,Fire
+841,Flapple,Grass,Dragon
+842,Appletun,Grass,Dragon
+844,Sandaconda,Ground,
+847,Barraskewda,Water,
+849,Toxtricity,Electric,Poison
+851,Centiskorch,Fire,Bug
+853,Grapploct,Fighting,
+855,Polteageist,Ghost,
+858,Hatterene,Psychic,Fairy
+861,Grimmsnarl,Dark,Fairy
+862,Obstagoon,Dark,Normal
+863,Perrserker,Steel,
+864,Cursola,Ghost,
+867,Runerigus,Ground,Ghost
+869,Alcremie,Fairy,
+870,Falinks,Fighting,
+873,Frosmoth,Ice,Bug
+874,Stonjourner,Rock,
+875,Eiscue,Ice,
+877,Morpeko,Electric,Dark
+879,Copperajah,Steel,
+880,Dracozolt,Electric,Dragon
+882,Dracovish,Water,Dragon
+884,Duraludon,Steel,Dragon
+887,Dragapult,Dragon,Ghost
+888,Zacian,Fairy,
+889,Zamazenta,Fighting,
+890,Eternatus,Poison,Dragon
+892,Urshifu,Fighting,Dark
+893,Zarude,Dark,Grass
+894,Regieleki,Electric,
+895,Regidrago,Dragon,
+896,Glastrier,Ice,
+897,Spectrier,Ghost,
+898,Calyrex,Psychic,Grass
+900,Kleavor,Bug,Rock
+901,Ursaluna,Ground,Normal
+903,Sneasler,Fighting,Poison
+904,Overqwil,Dark,Poison
+905,Enamorus,Fairy,Flying
+908,Meowscarada,Grass,Dark
+911,Skeledirge,Fire,Ghost
+914,Quaquaval,Water,Fighting
+920,Lokix,Bug,Dark
+923,Pawmot,Electric,Fighting
+925,Maushold,Normal,
+927,Dachsbun,Fairy,
+930,Arboliva,Grass,Normal
+934,Garganacl,Rock,
+936,Armarouge,Fire,Psychic
+937,Ceruledge,Fire,Ghost
+939,Bellibolt,Electric,
+941,Kilowattrel,Electric,Flying
+943,Mabosstiff,Dark,
+945,Grafaiai,Poison,Normal
+947,Brambleghast,Grass,Ghost
+949,Toedscruel,Ground,Grass
+950,Klawf,Rock,
+952,Scovillain,Grass,Fire
+954,Rabsca,Bug,Psychic
+956,Espathra,Psychic,
+959,Tinkaton,Fairy,Steel
+961,Wugtrio,Water,
+962,Bombirdier,Flying,Dark
+964,Palafin,Water,
+966,Revavroom,Steel,Poison
+967,Cyclizar,Dragon,Normal
+968,Orthworm,Steel,
+970,Glimmora,Rock,Poison
+972,Houndstone,Ghost,
+973,Flamigo,Flying,Fighting
+975,Cetitan,Ice,
+977,Dondozo,Water,
+978,Tatsugiri,Dragon,Water
+979,Annihilape,Fighting,Ghost
+980,Clodsire,Poison,Ground
+981,Farigiraf,Normal,Psychic
+983,Kingambit,Dark,Steel
+984,Great Tusk,Ground,Fighting
+987,Flutter Mane,Ghost,Fairy
+990,Iron Treads,Ground,Steel
+991,Iron Bundle,Ice,Water
+992,Iron Hands,Fighting,Electric
+993,Iron Jugulis,Dark,Flying
+994,Iron Moth,Fire,Poison
+995,Iron Thorns,Rock,Electric
+998,Baxcalibur,Dragon,Ice
+1000,Gholdengo,Steel,Ghost
+1005,Roaring Moon,Dragon,Dark
+1006,Iron Valiant,Fairy,Fighting
+1007,Koraidon,Fighting,Dragon
+1008,Miraidon,Electric,Dragon
+1014,Okidogi,Poison,Fighting
+1015,Munkidori,Poison,Psychic
+1016,Fezandipiti,Poison,Fairy
+1017,Ogerpon,Grass,
+1018,Archaludon,Steel,Dragon
+1020,Gouging Fire,Fire,Dragon
+1021,Raging Bolt,Electric,Dragon
+1022,Iron Boulder,Rock,Psychic
+1023,Iron Crown,Steel,Psychic
+1024,Terapagos,Normal,
+1025,Pecharunt,Poison,Ghost`;
+
+const CNCF_PROJECTS = [
+  { name: "Aeraki Mesh", desc: "Manage any layer-7 traffic in a service mesh", category: "Service Mesh" },
+  { name: "Akri", desc: "Discovers IoT leaf devices on the edge", category: "Edge Computing" },
+  { name: "Antrea", desc: "Kubernetes networking based on Open vSwitch", category: "Networking" },
+  { name: "Argo", desc: "Workflow engine for Kubernetes", category: "CI/CD" },
+  { name: "Armada", desc: "Multi-cluster batch job scheduling", category: "Scheduling" },
+  { name: "Athenz", desc: "Platform for access control", category: "Security" },
+  { name: "Atlantis", desc: "Terraform pull request automation", category: "Automation" },
+  { name: "Backstage", desc: "Platform for building developer portals", category: "App Definition" },
+  { name: "BFE", desc: "Layer 7 load balancer", category: "Networking" },
+  { name: "Brigade", desc: "Event-driven scripting for Kubernetes", category: "CI/CD" },
+  { name: "Buildpacks", desc: "Transform app source code into container images", category: "Build" },
+  { name: "Cadence", desc: "Distributed fault-tolerant workflow orchestration", category: "Orchestration" },
+  { name: "Capsule", desc: "Multi-tenancy framework for Kubernetes", category: "Multi-Tenancy" },
+  { name: "Carina", desc: "Kubernetes local storage manager", category: "Storage" },
+  { name: "Cartography", desc: "Infrastructure asset graph tool", category: "Security" },
+  { name: "Carvel", desc: "Composable tools for application management", category: "App Definition" },
+  { name: "Cedar", desc: "Language for defining access permissions", category: "Security" },
+  { name: "Chaos Mesh", desc: "Chaos engineering platform for Kubernetes", category: "Testing" },
+  { name: "Chaosblade", desc: "Chaos engineering experiment toolkit", category: "Testing" },
+  { name: "Cilium", desc: "eBPF-based networking and security", category: "Networking" },
+  { name: "CloudEvents", desc: "Spec for describing event data", category: "Serverless" },
+  { name: "Clusternet", desc: "Managing multiple Kubernetes clusters", category: "Cluster Management" },
+  { name: "Clusterpedia", desc: "Encyclopedia of multi-cluster resources", category: "Cluster Management" },
+  { name: "Contour", desc: "High performance ingress controller for Kubernetes", category: "Networking" },
+  { name: "Copa", desc: "Patch container image vulnerabilities", category: "Security" },
+  { name: "CoreDNS", desc: "DNS server written in Go", category: "Networking" },
+  { name: "Cortex", desc: "Horizontally scalable Prometheus", category: "Observability" },
+  { name: "Crossplane", desc: "Cloud infrastructure from Kubernetes", category: "Infrastructure" },
+  { name: "CubeFS", desc: "Cloud native distributed file system", category: "Storage" },
+  { name: "Curve", desc: "Distributed storage system for block and object", category: "Storage" },
+  { name: "Dapr", desc: "APIs for building portable microservices", category: "Microservices" },
+  { name: "Dex", desc: "OpenID Connect identity provider", category: "Security" },
+  { name: "Dragonfly", desc: "Intelligent P2P-based image distribution", category: "Distribution" },
+  { name: "Emissary-Ingress", desc: "API Gateway built on Envoy Proxy", category: "API Gateway" },
+  { name: "Envoy", desc: "Cloud native high-performance edge/middle/service proxy", category: "Proxy" },
+  { name: "Eraser", desc: "Clean up vulnerable container images", category: "Security" },
+  { name: "Falco", desc: "Runtime security threat detection engine", category: "Security" },
+  { name: "Fluentd", desc: "Unified logging layer", category: "Logging" },
+  { name: "Fluid", desc: "Dataset orchestration for big data and AI on Kubernetes", category: "Data" },
+  { name: "Flux", desc: "GitOps toolkit for Kubernetes", category: "CI/CD" },
+  { name: "Harbor", desc: "Container image registry with policies and RBAC", category: "Registry" },
+  { name: "Headlamp", desc: "Web UI for Kubernetes", category: "Dashboard" },
+  { name: "Helm", desc: "The package manager for Kubernetes", category: "Package Management" },
+  { name: "HertzBeat", desc: "Real-time monitoring system", category: "Monitoring" },
+  { name: "Hexa", desc: "Policy orchestration across cloud platforms", category: "Security" },
+  { name: "Istio", desc: "Connect, secure, control microservices", category: "Service Mesh" },
+  { name: "Jaeger", desc: "Distributed tracing system", category: "Observability" },
+  { name: "KEDA", desc: "Event-driven autoscaling for Kubernetes", category: "Autoscaling" },
+  { name: "Keptn", desc: "Cloud native application lifecycle orchestration", category: "Orchestration" },
+  { name: "Kepler", desc: "Kubernetes-based energy consumption monitoring", category: "Sustainability" },
+  { name: "Keycloak", desc: "Identity and access management", category: "Security" },
+  { name: "Knative", desc: "Serverless containers on Kubernetes", category: "Serverless" },
+  { name: "KubeArmor", desc: "Runtime security enforcement system", category: "Security" },
+  { name: "KubeEdge", desc: "Extend native containerized anywhere edge", category: "Edge" },
+  { name: "KubeVela", desc: "Application delivery platform", category: "App Delivery" },
+  { name: "KubeVirt", desc: "Run VMs on Kubernetes", category: "Virtualization" },
+  { name: "Kubeflow", desc: "Machine learning toolkit for Kubernetes", category: "AI/ML" },
+  { name: "Kubernetes", desc: "Container orchestration at planet scale", category: "Orchestration" },
+  { name: "Kubescape", desc: "Kubernetes security platform", category: "Security" },
+  { name: "Kuma", desc: "Universal service mesh", category: "Service Mesh" },
+  { name: "Kured", desc: "Kubernetes reboot daemon", category: "Operations" },
+  { name: "Kyverno", desc: "Policy engine for Kubernetes", category: "Policy" },
+  { name: "Lima", desc: "Linux virtual machines on macOS", category: "Development" },
+  { name: "Linkerd", desc: "Ultralight service mesh for Kubernetes", category: "Service Mesh" },
+  { name: "Litmus", desc: "Chaos engineering for Kubernetes", category: "Testing" },
+  { name: "Longhorn", desc: "Cloud native distributed block storage", category: "Storage" },
+  { name: "Meshery", desc: "Cloud native management plane", category: "Service Mesh" },
+  { name: "MetalLB", desc: "Bare metal load-balancer for Kubernetes", category: "Networking" },
+  { name: "Microcks", desc: "API mocking and testing", category: "Testing" },
+  { name: "NATS", desc: "Cloud native messaging system", category: "Messaging" },
+  { name: "Notary", desc: "Trust over arbitrary collections of data", category: "Security" },
+  { name: "OpenCost", desc: "Kubernetes cost monitoring", category: "FinOps" },
+  { name: "OpenEBS", desc: "Container attached storage for Kubernetes", category: "Storage" },
+  { name: "OpenFGA", desc: "Fine-grained authorization", category: "Security" },
+  { name: "OpenFeature", desc: "Feature flag standard", category: "Feature Flags" },
+  { name: "OpenTelemetry", desc: "Observability framework for cloud native software", category: "Observability" },
+  { name: "Paralus", desc: "Zero trust access for Kubernetes", category: "Security" },
+  { name: "Parsec", desc: "Platform abstraction for security", category: "Security" },
+  { name: "Perses", desc: "Dashboard as code", category: "Observability" },
+  { name: "Pixie", desc: "Scriptable observability for Kubernetes", category: "Observability" },
+  { name: "Porter", desc: "Package your application and its dependencies as a bundle", category: "Packaging" },
+  { name: "Prometheus", desc: "Monitoring system and time series database", category: "Monitoring" },
+  { name: "Rook", desc: "Storage orchestration for Kubernetes", category: "Storage" },
+  { name: "SPIFFE", desc: "Standard for identity in cloud native", category: "Identity" },
+  { name: "SPIRE", desc: "SPIFFE runtime environment", category: "Identity" },
+  { name: "Shipwright", desc: "Framework for building container images on Kubernetes", category: "Build" },
+  { name: "Spin", desc: "Framework for serverless WebAssembly apps", category: "Wasm" },
+  { name: "SpinKube", desc: "Run Wasm workloads on Kubernetes", category: "Wasm" },
+  { name: "Strimzi", desc: "Apache Kafka on Kubernetes", category: "Messaging" },
+  { name: "Submariner", desc: "Multi-cluster networking for Kubernetes", category: "Networking" },
+  { name: "Telepresence", desc: "Local development against a remote Kubernetes cluster", category: "Development" },
+  { name: "Thanos", desc: "Highly available Prometheus setup", category: "Monitoring" },
+  { name: "TiKV", desc: "Distributed transactional key-value database", category: "Database" },
+  { name: "Tinkerbell", desc: "Bare metal provisioning engine", category: "Provisioning" },
+  { name: "Tremor", desc: "Event processing system for unstructured data", category: "Streaming" },
+  { name: "Trickster", desc: "HTTP reverse proxy/cache for time series databases", category: "Caching" },
+  { name: "Vineyard", desc: "In-memory immutable data manager", category: "Data" },
+  { name: "Vitess", desc: "Database clustering system for horizontal scaling of MySQL", category: "Database" },
+  { name: "Volcano", desc: "Batch system for Kubernetes", category: "Scheduling" },
+  { name: "WasmEdge", desc: "Lightweight high-performance WebAssembly runtime", category: "Wasm" },
+  { name: "cert-manager", desc: "X.509 certificate management for Kubernetes", category: "Security" },
+  { name: "containerd", desc: "Industry-standard container runtime", category: "Runtime" },
+  { name: "etcd", desc: "Distributed reliable key-value store", category: "Coordination" },
+  { name: "gRPC", desc: "High performance RPC framework", category: "RPC" },
+  { name: "in-toto", desc: "Supply chain security framework", category: "Security" },
+  { name: "Kairos", desc: "Immutable Linux for edge Kubernetes", category: "Edge" },
+  { name: "Karmada", desc: "Multi-cluster Kubernetes management", category: "Multi-Cluster" },
+  { name: "KServe", desc: "Serverless inference on Kubernetes", category: "AI/ML" },
+  { name: "Konveyor", desc: "Application modernization platform", category: "Migration" },
+  { name: "wasmCloud", desc: "Build applications with WebAssembly actors", category: "Wasm" },
+  { name: "Pravega", desc: "Streaming storage system for Apache Flink", category: "Streaming" },
+  { name: "Easegress", desc: "All-rounder traffic orchestration system", category: "Traffic" },
+  { name: "Higress", desc: "Cloud native API gateway", category: "API Gateway" },
+  { name: "Hyperlight", desc: "Lightweight VM for hosting untrusted code", category: "Isolation" },
+  { name: "Radius", desc: "Cloud native app platform", category: "Platform" },
+  { name: "Ratify", desc: "Artifact verification for Kubernetes", category: "Security" },
+  { name: "Spiderpool", desc: "Kubernetes IPAM plugin for underlay networks", category: "Networking" },
+  { name: "Stacker", desc: "Build OCI images without a daemon", category: "Build" },
+  { name: "OpenKruise", desc: "Extended workload controllers for Kubernetes", category: "Workloads" },
+  { name: "Score", desc: "Developer-centric workload specification", category: "App Definition" },
+  { name: "OpenYurt", desc: "Extend Kubernetes to the edge", category: "Edge" },
+  { name: "Koordinator", desc: "QoS-based scheduling for mixed workloads", category: "Scheduling" },
+  { name: "HwameiStor", desc: "Local storage system for cloud native", category: "Storage" },
+  { name: "Kmesh", desc: "High-performance service mesh data plane", category: "Service Mesh" },
+  { name: "Krkn", desc: "Chaos and resiliency testing for Kubernetes", category: "Testing" },
+  { name: "bpfman", desc: "System daemon for managing eBPF programs", category: "Networking" },
+  { name: "Dalec", desc: "Build system for creating secure software packages", category: "Build" },
+  { name: "kagent", desc: "Agent framework for Kubernetes", category: "AI/ML" },
+  { name: "Oxia", desc: "Scalable metadata store", category: "Storage" },
+  { name: "Inspektor Gadget", desc: "eBPF-based tools for debugging Kubernetes", category: "Debugging" },
+];
+
+// Parse pokemon CSV
+POKEMON_CSV.trim().split('\n').slice(1).forEach(line => {
+  const parts = line.split(',');
+  if (parts.length >= 3) {
+    POKEMON_DATA.push({
+      name: parts[1].trim(),
+      type1: parts[2].trim(),
+      type2: parts[3] ? parts[3].trim() : ''
+    });
+  }
+});
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = {
+  mode: 10,
+  round: 0,
+  correct: 0,
+  wrong: 0,
+  streak: 0,
+  bestStreak: 0,
+  currentItem: null,
+  answered: false,
+  usedNames: new Set(),
+  history: []
+};
+
+// ============================================================
+// HELPERS
+// ============================================================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function getItem() {
+  // 50/50 chance of pokemon or cncf
+  const isPokemon = Math.random() < 0.5;
+
+  if (isPokemon) {
+    const available = POKEMON_DATA.filter(p => !state.usedNames.has(p.name));
+    if (available.length === 0) { state.usedNames.clear(); return getItem(); }
+    const mon = pickRandom(available);
+    state.usedNames.add(mon.name);
+    return { name: mon.name, answer: 'pokemon', type1: mon.type1, type2: mon.type2 };
+  } else {
+    const available = CNCF_PROJECTS.filter(p => !state.usedNames.has(p.name));
+    if (available.length === 0) { state.usedNames.clear(); return getItem(); }
+    const proj = pickRandom(available);
+    state.usedNames.add(proj.name);
+    return { name: proj.name, answer: 'cncf', desc: proj.desc, category: proj.category };
+  }
+}
+
+// Pokémon type badge HTML
+function typeBadge(type) {
+  if (!type) return '';
+  return `<span class="ptype ptype-${type.toLowerCase()}">${type}</span>`;
+}
+
+// Confetti burst
+function confetti() {
+  const colors = ['#ff1c1c','#ffcb05','#446ca9','#76c5ef','#4ade80','#f472b6','#a78bfa'];
+  for (let i = 0; i < 30; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top = '-10px';
+    el.style.background = pickRandom(colors);
+    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    el.style.width = (4 + Math.random() * 8) + 'px';
+    el.style.height = (4 + Math.random() * 8) + 'px';
+    el.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    el.style.animationDelay = Math.random() * 0.5 + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+}
+
+// ============================================================
+// GAME LOGIC
+// ============================================================
+function startGame() {
+  state.round = 0;
+  state.correct = 0;
+  state.wrong = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.answered = false;
+  state.usedNames.clear();
+  state.history = [];
+
+  document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('gameover-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = '';
+
+  if (state.mode > 0) {
+    document.getElementById('progress-bar').style.display = '';
+  } else {
+    document.getElementById('progress-bar').style.display = 'none';
+  }
+
+  nextRound();
+}
+
+function nextRound() {
+  if (state.mode > 0 && state.round >= state.mode) {
+    showGameOver();
+    return;
+  }
+
+  state.round++;
+  state.answered = false;
+  state.currentItem = getItem();
+
+  const card = document.getElementById('game-card');
+  card.className = 'card slide-in';
+
+  document.getElementById('round-label').textContent =
+    state.mode > 0 ? `ROUND ${state.round} / ${state.mode}` : `ROUND ${state.round}`;
+  document.getElementById('name-display').textContent = state.currentItem.name;
+  document.getElementById('name-display').className = 'name-display';
+  document.getElementById('hint-text').textContent = 'Is this a Pokémon or a CNCF Cloud Native project?';
+
+  document.getElementById('guess-buttons').style.display = 'flex';
+  document.getElementById('result').style.display = 'none';
+
+  updateScoreboard();
+  updateProgress();
+
+  // Enable buttons
+  document.querySelectorAll('.btn-pokemon, .btn-cncf').forEach(b => b.disabled = false);
+}
+
+function guess(choice) {
+  if (state.answered) return;
+  state.answered = true;
+
+  const item = state.currentItem;
+  const isCorrect = choice === item.answer;
+
+  if (isCorrect) {
+    state.correct++;
+    state.streak++;
+    if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+    if (state.streak >= 5) confetti();
+  } else {
+    state.wrong++;
+    state.streak = 0;
+  }
+
+  state.history.push({ name: item.name, answer: item.answer, guessed: choice, correct: isCorrect });
+
+  // UI updates
+  const card = document.getElementById('game-card');
+  card.className = 'card ' + (isCorrect ? 'correct' : 'wrong');
+  if (!isCorrect) card.classList.add('shake');
+
+  const nameEl = document.getElementById('name-display');
+  nameEl.className = 'name-display reveal';
+
+  document.getElementById('guess-buttons').style.display = 'none';
+  document.getElementById('result').style.display = '';
+
+  const verdict = document.getElementById('verdict');
+  verdict.className = 'verdict ' + (isCorrect ? 'right' : 'wrong-text');
+
+  const streakText = state.streak >= 3 ? ` 🔥 ${state.streak} streak!` : '';
+
+  if (isCorrect) {
+    const phrases = ['Nailed it!', 'Correct!', 'You got it!', 'Right on!', 'Exactly!', 'Bingo!'];
+    verdict.textContent = pickRandom(phrases) + streakText;
+  } else {
+    const phrases = ['Nope!', 'Wrong!', 'Not quite!', 'Think again!', 'Oops!'];
+    verdict.textContent = pickRandom(phrases);
+  }
+
+  const explanation = document.getElementById('explanation');
+  if (item.answer === 'pokemon') {
+    explanation.innerHTML = `
+      <span class="type-badge pokemon-badge">POKÉMON</span><br>
+      <strong>${item.name}</strong> is a Pokémon! ${typeBadge(item.type1)}${typeBadge(item.type2)}
+    `;
+  } else {
+    explanation.innerHTML = `
+      <span class="type-badge cncf-badge">CLOUD NATIVE</span><br>
+      <strong>${item.name}</strong> is a CNCF project!<br>
+      <em>${item.desc}</em><br>
+      <small style="color:#666">Category: ${item.category}</small>
+    `;
+  }
+
+  document.getElementById('hint-text').textContent = '';
+  updateScoreboard();
+  updateProgress();
+
+  // Disable guess buttons
+  document.querySelectorAll('.btn-pokemon, .btn-cncf').forEach(b => b.disabled = true);
+}
+
+function updateScoreboard() {
+  document.getElementById('correct-score').textContent = state.correct;
+  document.getElementById('wrong-score').textContent = state.wrong;
+  document.getElementById('streak').textContent = state.streak;
+}
+
+function updateProgress() {
+  if (state.mode > 0) {
+    const pct = (state.round / state.mode) * 100;
+    document.getElementById('progress-fill').style.width = pct + '%';
+  }
+}
+
+function showGameOver() {
+  document.getElementById('game-screen').style.display = 'none';
+  const screen = document.getElementById('gameover-screen');
+  screen.style.display = '';
+  screen.className = 'screen card slide-in';
+
+  const total = state.correct + state.wrong;
+  const pct = total > 0 ? Math.round((state.correct / total) * 100) : 0;
+
+  let emoji, title;
+  if (pct >= 90) { emoji = '🏆'; title = 'Cloud Native Master!'; }
+  else if (pct >= 70) { emoji = '⚡'; title = 'Pretty kubectl!'; }
+  else if (pct >= 50) { emoji = '🎮'; title = 'Not bad, trainer!'; }
+  else { emoji = '💀'; title = 'Needs more YAML training'; }
+
+  screen.innerHTML = `
+    <h2>${emoji} ${title} ${emoji}</h2>
+    <div class="final-score" style="color: ${pct >= 50 ? 'var(--success)' : 'var(--fail)'}">${pct}%</div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-val" style="color:var(--success)">${state.correct}</div>
+        <div class="stat-label">Correct</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" style="color:var(--fail)">${state.wrong}</div>
+        <div class="stat-label">Wrong</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" style="color:var(--pokemon-yellow)">${state.bestStreak}</div>
+        <div class="stat-label">Best Streak</div>
+      </div>
+    </div>
+    <p style="font-size:0.8rem; color:#666; margin: 1rem 0;">
+      You correctly identified ${state.correct} out of ${total} names.<br>
+      ${state.bestStreak >= 5 ? `Impressive ${state.bestStreak}-streak! 🔥` : 'Can you beat your streak next time?'}
+    </p>
+    <button class="btn-start" onclick="startGame()">PLAY AGAIN</button>
+    <br><br>
+    <button class="btn-start" style="background: var(--bg-card); border-color: #555; font-size: 0.6rem;" onclick="showIntro()">CHANGE MODE</button>
+  `;
+
+  confetti();
+}
+
+function showIntro() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('gameover-screen').style.display = 'none';
+  document.getElementById('intro-screen').style.display = '';
+}
+
+// ============================================================
+// MODE SELECTION
+// ============================================================
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = parseInt(btn.dataset.rounds);
+  });
+});
+
+// ============================================================
+// KEYBOARD CONTROLS
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  if (document.getElementById('game-screen').style.display === 'none') {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startGame(); }
+    return;
+  }
+  if (!state.answered) {
+    if (e.key === 'ArrowLeft' || e.key === '1') { e.preventDefault(); guess('pokemon'); }
+    if (e.key === 'ArrowRight' || e.key === '2') { e.preventDefault(); guess('cncf'); }
+  } else {
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault(); nextRound();
+    }
+  }
+});
+
+// ============================================================
+// BACKGROUND PARTICLES
+// ============================================================
+(function initParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['#ff1c1c', '#ffcb05', '#446ca9', '#76c5ef'];
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 4 + Math.random() * 20;
+    p.style.width = size + 'px';
+    p.style.height = size + 'px';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    p.style.animationDuration = (8 + Math.random() * 15) + 's';
+    p.style.animationDelay = Math.random() * 10 + 's';
+    container.appendChild(p);
+  }
+})();
+</script>
+</body>
+</html>

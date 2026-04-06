@@ -284,6 +284,49 @@
   .mode-btn:hover { border-color: #888; color: #fff; }
   .mode-btn.active { border-color: var(--cncf-light); color: var(--cncf-light); background: rgba(68,108,169,0.2); }
 
+  .difficulty-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+  .toggle-switch {
+    position: relative; width: 48px; height: 26px; cursor: pointer;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: #333; border-radius: 13px;
+    transition: all 0.3s;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute;
+    width: 20px; height: 20px; border-radius: 50%;
+    left: 3px; bottom: 3px;
+    background: #888; transition: all 0.3s;
+  }
+  .toggle-switch input:checked + .toggle-slider {
+    background: rgba(168, 85, 247, 0.4);
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.5);
+  }
+  .toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(22px);
+    background: #a855f7;
+  }
+  .toggle-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 0.6rem;
+    color: #888;
+    letter-spacing: 1px;
+    transition: color 0.3s;
+    user-select: none;
+  }
+  .toggle-label.active { color: #a855f7; text-shadow: 0 0 10px rgba(168, 85, 247, 0.5); }
+  .toggle-desc {
+    font-size: 0.65rem; color: #666; text-align: center;
+    margin-top: -1rem; margin-bottom: 1.5rem;
+    transition: color 0.3s;
+  }
+  .toggle-desc.active { color: #a855f7; }
+
   /* Progress bar */
   .progress-bar {
     width: 100%;
@@ -379,6 +422,14 @@
       <button class="mode-btn" data-rounds="20">20 Rounds</button>
       <button class="mode-btn" data-rounds="0">Endless</button>
     </div>
+    <div class="difficulty-toggle">
+      <span class="toggle-label" id="shadow-label">SHADOW MODE</span>
+      <label class="toggle-switch">
+        <input type="checkbox" id="shadow-toggle">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="toggle-desc" id="shadow-desc">all names appear in lowercase — no capitalization hints</div>
     <button class="btn-start" onclick="startGame()">START GAME</button>
   </div>
 
@@ -1237,6 +1288,7 @@ POKEMON_CSV.trim().split('\n').slice(1).forEach(line => {
 // ============================================================
 let state = {
   mode: 10,
+  shadowMode: false,
   round: 0,
   correct: 0,
   wrong: 0,
@@ -1320,6 +1372,7 @@ function startGame() {
   state.answered = false;
   state.usedNames.clear();
   state.history = [];
+  state.shadowMode = document.getElementById('shadow-toggle').checked;
 
   document.getElementById('intro-screen').style.display = 'none';
   document.getElementById('gameover-screen').style.display = 'none';
@@ -1349,7 +1402,8 @@ function nextRound() {
 
   document.getElementById('round-label').textContent =
     state.mode > 0 ? `ROUND ${state.round} / ${state.mode}` : `ROUND ${state.round}`;
-  document.getElementById('name-display').textContent = state.currentItem.name;
+  const displayName = state.shadowMode ? state.currentItem.name.toLowerCase() : state.currentItem.name;
+  document.getElementById('name-display').textContent = displayName;
   document.getElementById('name-display').className = 'name-display';
   document.getElementById('hint-text').textContent = 'Is this a Pokémon or a CNCF Cloud Native project?';
 
@@ -1501,6 +1555,12 @@ document.querySelectorAll('.mode-btn').forEach(btn => {
     btn.classList.add('active');
     state.mode = parseInt(btn.dataset.rounds);
   });
+});
+
+document.getElementById('shadow-toggle').addEventListener('change', (e) => {
+  const on = e.target.checked;
+  document.getElementById('shadow-label').classList.toggle('active', on);
+  document.getElementById('shadow-desc').classList.toggle('active', on);
 });
 
 // ============================================================
